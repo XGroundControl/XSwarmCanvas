@@ -1,0 +1,178 @@
+name: APT prepare
+
+on:
+  workflow_dispatch:
+    inputs:
+      expected_version:
+        description: Expected .xgc2/product.yml version
+        required: true
+        type: string
+      expected_source_sha:
+        description: Expected source commit SHA
+        required: true
+        type: string
+      prepare_action:
+        description: Release-train action
+        required: false
+        default: release
+        type: choice
+        options:
+          - release
+          - compatibility-verify
+      apt_overlay_url:
+        description: Optional public APT URL
+        required: false
+        default: ""
+        type: string
+      dependency_set_digest:
+        description: SHA-256 of the resolved release dependencies
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  XGC2_APT_OVERLAY_URL: ${{ inputs.apt_overlay_url }}
+  XGC2_DEPENDENCY_SET_DIGEST: ${{ inputs.dependency_set_digest }}
+
+jobs:
+  prepare-contract:
+    name: Validate prepare contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Validate release inputs
+        env:
+          PREPARE_ACTION: ${{ inputs.prepare_action }}
+          APT_OVERLAY_URL: ${{ inputs.apt_overlay_url }}
+          DEPENDENCY_SET_DIGEST: ${{ inputs.dependency_set_digest }}
+        run: |
+          set -euo pipefail
+          case "$PREPARE_ACTION" in
+            release|compatibility-verify) ;;
+            *)
+              echo "unsupported prepare_action: $PREPARE_ACTION" >&2
+              exit 1
+              ;;
+          esac
+          if [[ -n "$DEPENDENCY_SET_DIGEST" && ! "$DEPENDENCY_SET_DIGEST" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "dependency_set_digest must be empty or 64 lowercase hex characters" >&2
+            exit 1
+          fi
+          ./.xgc2/scripts/product-apt.sh --print-source >/dev/null
+          if [[ -n "$APT_OVERLAY_URL" && ! "$DEPENDENCY_SET_DIGEST" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "apt_overlay_url requires a dependency_set_digest" >&2
+            exit 1
+          fi
+      - name: Validate release inputs and packaging metadata
+        env:
+          EXPECTED_VERSION: ${{ inputs.expected_version }}
+          EXPECTED_SOURCE_SHA: ${{ inputs.expected_source_sha }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF" != "refs/heads/main" ]]; then
+            echo "Releases may only be dispatched from refs/heads/main; got $GITHUB_REF" >&2
+            exit 1
+          fi
+          if [[ ! "$EXPECTED_VERSION" =~ ^[0-9A-Za-z][0-9A-Za-z.+:~_-]{0,127}$ ]]; then
+            echo "expected_version is not a valid package version" >&2
+            exit 1
+          fi
+          if [[ ! "$EXPECTED_SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "expected_source_sha must be 40 lowercase hex characters" >&2
+            exit 1
+          fi
+          product_version="$(awk -F': *' '/^version:/ {print $2; exit}' .xgc2/product.yml)"
+          if [[ "$product_version" != "$EXPECTED_VERSION" ]]; then
+            echo "product version $product_version != expected $EXPECTED_VERSION" >&2
+            exit 1
+          fi
+
+          source_sha="$(git rev-parse HEAD)"
+          if [[ "$source_sha" != "$EXPECTED_SOURCE_SHA" ]]; then
+            echo "HEAD $source_sha != expected source SHA $EXPECTED_SOURCE_SHA" >&2
+            exit 1
+          fi
+
+          git diff --check HEAD
+          ./.xgc2/scripts/check_package_compliance.sh
+  deb-build-and-smoke:
+    permissions:
+      contents: read
+    name: deb-${{ matrix.architecture }}
+    needs: prepare-contract
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - architecture: amd64
+            runner: ubuntu-latest
+          - architecture: arm64
+            runner: ubuntu-24.04-arm
+    env:
+      EXPECTED_SOURCE_SHA: ${{ inputs.expected_source_sha }}
+      EXPECTED_VERSION: ${{ inputs.expected_version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check the public archive identity
+        uses: XGroundControl/xgc-ci-actions/.github/actions/apt-reader@6bd5d639a1d6c55d7ce2dbd4b5a801a04125d28a
+      - name: Build and smoke test each Ubuntu target in its own containers
+        shell: bash
+        run: |
+          set -euo pipefail
+          command -v zstd >/dev/null
+          source xgc2/upstream.lock
+          for target in focal:20.04 jammy:22.04 noble:24.04; do
+            distribution="${target%:*}"
+            echo "Testing $distribution on ${{ matrix.architecture }}"
+            ./.xgc2/scripts/build_deb_in_docker.sh \
+              --ubuntu-version "${target#*:}" \
+              --architecture "${{ matrix.architecture }}" \
+              --work-dir "$RUNNER_TEMP/xswarmcanvas-$distribution-${{ matrix.architecture }}" \
+              --output-dir "$GITHUB_WORKSPACE/debs/$distribution"
+            ./.xgc2/scripts/check_package_compliance.sh --deb-dir "$GITHUB_WORKSPACE/debs/$distribution"
+            python3 .xgc2/scripts/xgc2_artifact_manifest.py build \
+              --deb-dir debs --suite-subdir \
+              --output-dir .ci/build-manifests \
+              --product xswarmcanvas \
+              --product-version "$EXPECTED_VERSION" \
+              --distribution "$distribution" \
+              --architecture "${{ matrix.architecture }}" \
+              --source-sha "$EXPECTED_SOURCE_SHA" \
+              --ci-run-id "$GITHUB_RUN_ID" \
+              --ci-workflow "$GITHUB_WORKFLOW" \
+              --ci-workflow-ref "$GITHUB_WORKFLOW_REF" \
+              --upstream-repository "$LICHTBLICK_UPSTREAM_REPOSITORY" \
+              --upstream-ref "$LICHTBLICK_UPSTREAM_REF" \
+              --upstream-sha "$LICHTBLICK_UPSTREAM_SHA"
+          done
+
+      - name: Compress verified packages and manifests
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 .xgc2/scripts/xgc2_artifact_manifest.py pack \
+            --deb-dir debs --manifest-dir .ci/build-manifests --output xgc-packages.zip.zst \
+            --architecture "${{ matrix.architecture }}" --source-sha "$GITHUB_SHA" --ci-run-id "$GITHUB_RUN_ID"
+
+      - name: Upload normalized release input
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: xswarmcanvas-${{ matrix.architecture }}-release-input
+          path: xgc-packages.zip.zst
+          compression-level: 0
+          archive: true
+          retention-days: 14
+          if-no-files-found: error

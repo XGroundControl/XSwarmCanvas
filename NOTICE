@@ -1,0 +1,14 @@
+XSwarmCanvas
+Copyright (C) 2026 XGC-Team contributors
+
+XSwarmCanvas incorporates Lichtblick v1.27.0.
+Copyright (C) 2024 BMW AG
+Copyright (C) 2021-2024 Foxglove Technologies Inc.
+
+Lichtblick and modifications to its MPL-covered files remain under the
+Mozilla Public License 2.0 in LICENSE. Third-party components retain their
+own licenses and attribution.
+
+Only the independent components listed in LICENSING.md are covered by
+LicenseRef-XGC-NonCommercial-1.0. The release includes the full terms and
+third-party notices in xgc2/notices/.

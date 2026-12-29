@@ -1,0 +1,96 @@
+name: APT packages
+
+on:
+  push:
+    branches: [main]
+    paths: [".xgc2/product.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  deb-build-and-smoke:
+    permissions:
+      contents: read
+    name: deb-${{ matrix.architecture }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - architecture: amd64
+            runner: ubuntu-latest
+          - architecture: arm64
+            runner: ubuntu-24.04-arm
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check the public archive identity
+        uses: XGroundControl/xgc-ci-actions/.github/actions/apt-reader@6bd5d639a1d6c55d7ce2dbd4b5a801a04125d28a
+      - name: Validate repository and package metadata
+        run: |
+          set -euo pipefail
+          git diff --check HEAD
+          ./.xgc2/scripts/check_package_compliance.sh
+
+      - name: Build and smoke test each Ubuntu target in its own containers
+        shell: bash
+        run: |
+          set -euo pipefail
+          command -v zstd >/dev/null
+          source xgc2/upstream.lock
+          product_version="$(awk -F': *' '/^version:/ {print $2; exit}' .xgc2/product.yml)"
+          for target in focal:20.04 jammy:22.04 noble:24.04; do
+            distribution="${target%:*}"
+            echo "Testing $distribution on ${{ matrix.architecture }}"
+            ./.xgc2/scripts/build_deb_in_docker.sh \
+              --ubuntu-version "${target#*:}" \
+              --architecture "${{ matrix.architecture }}" \
+              --work-dir "$RUNNER_TEMP/xswarmcanvas-$distribution-${{ matrix.architecture }}" \
+              --output-dir "$GITHUB_WORKSPACE/debs/$distribution"
+            ./.xgc2/scripts/check_package_compliance.sh --deb-dir "$GITHUB_WORKSPACE/debs/$distribution"
+            python3 .xgc2/scripts/xgc2_artifact_manifest.py build \
+              --deb-dir debs --suite-subdir \
+              --output-dir .ci/build-manifests \
+              --product xswarmcanvas \
+              --product-version "$product_version" \
+              --distribution "$distribution" \
+              --architecture "${{ matrix.architecture }}" \
+              --source-sha "$GITHUB_SHA" \
+              --ci-run-id "$GITHUB_RUN_ID" \
+              --ci-workflow "$GITHUB_WORKFLOW" \
+              --ci-workflow-ref "$GITHUB_WORKFLOW_REF" \
+              --upstream-repository "$LICHTBLICK_UPSTREAM_REPOSITORY" \
+              --upstream-ref "$LICHTBLICK_UPSTREAM_REF" \
+              --upstream-sha "$LICHTBLICK_UPSTREAM_SHA"
+          done
+
+      - name: Compress verified packages and manifests
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 .xgc2/scripts/xgc2_artifact_manifest.py pack \
+            --deb-dir debs --manifest-dir .ci/build-manifests --output xgc-packages.zip.zst \
+            --architecture "${{ matrix.architecture }}" --source-sha "$GITHUB_SHA" --ci-run-id "$GITHUB_RUN_ID"
+
+      - name: Upload verified packages and manifests
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: github.event_name == 'push'
+        with:
+          name: xswarmcanvas-${{ matrix.architecture }}
+          path: xgc-packages.zip.zst
+          compression-level: 0
+          archive: true
+          retention-days: 14
+          if-no-files-found: error
