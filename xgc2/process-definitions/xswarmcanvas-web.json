@@ -1,0 +1,86 @@
+{
+  "apiVersion": "xgc.execution.process/v1",
+  "definitions": [
+    {
+      "id": "lichtblick-web",
+      "version": "3.0.0",
+      "label": "XSwarmCanvas WebUI",
+      "description": "The XSwarmCanvas browser server of one Run. It builds its initial layout from one high-level view input on stdin, serves the viewer pages, proxies the live-data WebSocket and hosts xgc2.lichtblick.v1 (describe, health and the in-memory desired view) on a Unix socket in the private runtime directory its owner allocated. Core alone owns Storage; pages persist UI documents through Core under the user's browser session.",
+      "parameters": {
+        "properties": {
+          "socketPath": {
+            "type": "string",
+            "description": "Absolute path of the control socket, inside a private runtime directory allocated by the process owner.",
+            "fixedOnly": true
+          },
+          "bridgePort": {
+            "type": "integer",
+            "description": "Foxglove-compatible WebSocket port on the local host",
+            "default": 8765,
+            "minimum": 1,
+            "maximum": 65535
+          },
+          "port": {
+            "type": "integer",
+            "description": "XSwarmCanvas HTTP port on the local host; XGC uses the dedicated loopback port 18081",
+            "default": 18081,
+            "minimum": 1,
+            "maximum": 65535
+          },
+          "frameAncestors": {
+            "type": "string",
+            "description": "Optional CSP frame-ancestors source list. Empty preserves FRAME_ANCESTORS from the environment or the packaged launcher default, including the station's loopback-alias embedding policy.",
+            "default": ""
+          },
+          "viewInputJson": {
+            "type": "string",
+            "description": "One high-level view input JSON object on stdin (at most 8 MiB): layoutMode, runMode, optional worldBoundary and camera, frozen visualizationTopics and RobotFact rows, and optional viewer parameters. simpleLidarVisible is a boolean (default true) controlling builtin lidar visibility only. Accepted parameter names include historyVisible, historyShowPoseAxes, historyMaxRateHz, historyLineWidth, predictionShowPoseAxes, predictionMaxRateHz and predictionLineWidth. Prediction topics are laid out on /xgc/display plus the original topic."
+          }
+        },
+        "required": ["socketPath", "viewInputJson"]
+      },
+      "services": [
+        {
+          "service": "xgc2.lichtblick.v1",
+          "api_version": "1",
+          "profile": "http.v1",
+          "endpointParameter": "socketPath"
+        }
+      ],
+      "command": {
+        "executable": "/usr/bin/xswarmcanvas-web",
+        "args": [
+          "--control-socket",
+          "${socketPath}",
+          "--host",
+          "127.0.0.1",
+          "--port",
+          "${port}",
+          "--control-plane-url",
+          "ws://127.0.0.1:${bridgePort}",
+          "--public-url-prefix",
+          "/",
+          "--frame-ancestors",
+          "${frameAncestors}",
+          "--view-input-stdin"
+        ],
+        "env": {
+          "PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+        },
+        "stdinParameter": "viewInputJson"
+      },
+      "readiness": {
+        "kind": "describe",
+        "startGraceMs": 15000,
+        "timeoutMs": 30000
+      },
+      "stop": {
+        "graceMs": 20000
+      },
+      "logs": {
+        "maxBytes": 8388608,
+        "files": 4
+      }
+    }
+  ]
+}

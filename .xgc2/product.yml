@@ -1,0 +1,76 @@
+schema: xgc2.product.v1
+id: xswarmcanvas
+name: XSwarmCanvas Web and Desktop
+version: 1.27.0-63
+kind: mixed
+summary: Robotics visualization and scientific log analysis for XGroundControl and standalone use.
+groups:
+- webui
+- desktop
+apt:
+  distribution: focal,jammy,noble
+  install:
+  - xgc-swarmcanvas-web
+  packages:
+  - xgc-swarmcanvas-web
+  - xgc-swarmcanvas
+  depends:
+  - ca-certificates
+  - node-xgc-xrpc (>= 0.2.1-9~)
+  - libc6
+  - libgcc-s1
+  - libstdc++6
+  - libasound2
+  - libgtk-3-0
+  - libnotify4
+  - libnss3
+  - libxtst6
+  - xdg-utils
+  - libatspi2.0-0
+  - libdrm2
+  - libgbm1
+  - libxcb-dri3-0
+usage:
+  install: 'sudo apt update
+
+    sudo apt install xgc-swarmcanvas-web'
+  smoke_test: 'xswarmcanvas-web --help'
+  notes: Desktop and browser packages can be installed separately.
+conflicts:
+  apt_packages:
+  - xgc2-lichtblick-web
+  - xgc2-lichtblick
+ownership:
+  paths:
+  - /usr/bin/xswarmcanvas-web
+  - /usr/lib/xswarmcanvas-web
+  - /etc/xswarmcanvas/web.env
+  - /usr/share/xgc2/process-definitions/xswarmcanvas-web.json
+  - /usr/share/doc/xgc-swarmcanvas-web
+  - /opt/XSwarmCanvas
+  - /usr/bin/xswarmcanvas
+  - /usr/share/applications/xswarmcanvas.desktop
+  - /usr/share/doc/xgc-swarmcanvas
+  - /usr/share/icons/hicolor/16x16/apps/xswarmcanvas.png
+  - /usr/share/icons/hicolor/24x24/apps/xswarmcanvas.png
+  - /usr/share/icons/hicolor/32x32/apps/xswarmcanvas.png
+  - /usr/share/icons/hicolor/48x48/apps/xswarmcanvas.png
+  - /usr/share/icons/hicolor/64x64/apps/xswarmcanvas.png
+  - /usr/share/icons/hicolor/128x128/apps/xswarmcanvas.png
+  - /usr/share/icons/hicolor/256x256/apps/xswarmcanvas.png
+  - /usr/share/icons/hicolor/512x512/apps/xswarmcanvas.png
+  - /usr/share/mime/packages/xswarmcanvas.xml
+release:
+  repository: XGroundControl/XSwarmCanvas
+  ref: main
+  workflow: apt-release.yml
+  ci_workflow: apt-ci.yml
+  requires:
+  - xgc-storage
+  dependency_policy:
+    xgc-storage: verify
+    xgc-xrpc: rebuild
+  apt_versions:
+    focal: 1.27.0-63~focal
+    jammy: 1.27.0-63~jammy
+    noble: 1.27.0-63~noble

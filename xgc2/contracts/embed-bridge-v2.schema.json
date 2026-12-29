@@ -1,0 +1,270 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://xgroundcontrol.com/schemas/xswarmcanvas/embed-bridge-v2.schema.json",
+  "title": "XGC2 <-> XSwarmCanvas Embedded postMessage Bridge Contract (v2 + ViewCapture v1)",
+  "description": "Authoritative machine-checkable contract for bidirectional postMessage channels between XGC2 Station UI (xgc2/web) and embedded XSwarmCanvas (?xgc2Embed=1).",
+  "x-sources": {
+    "host": [
+      "devops/products/xgc2/web/src/panels/visualization/lichtblickEmbedBridge.ts",
+      "devops/products/xgc2/web/src/panels/visualization/lichtblickSceneBridge.ts"
+    ],
+    "viewer": [
+      "packages/suite-base/src/components/EmbeddedWorkspaceProtocol.ts",
+      "packages/suite-base/src/components/EmbeddedWorkspaceBridge.tsx",
+      "packages/suite-base/src/components/EmbeddedSceneBridge.ts",
+      "packages/suite-base/src/components/EmbeddedViewCapture.ts"
+    ]
+  },
+  "x-channels": {
+    "primary": { "name": "xgc2.lichtblick.embed", "version": 2 },
+    "viewCapture": { "name": "xgc-lichtblick-view-capture", "version": 1 }
+  },
+  "x-surfaces": [
+    "3d-tools",
+    "obstacle-scene",
+    "panel-settings",
+    "alerts",
+    "topics",
+    "layouts",
+    "variables",
+    "panel-controls"
+  ],
+  "x-navigation-actions": {
+    "sharedHostAndViewer": ["goal", "overview", "perspective", "robot-frames", "follow", "follow-pose"],
+    "viewerInternalOnly": ["viewpoint"]
+  },
+  "x-scene-operations": [
+    "get", "add", "update", "delete", "clear", "replace",
+    "undo", "redo", "resync", "save", "reload", "play", "pause", "reset"
+  ],
+  "$defs": {
+    "surface": {
+      "type": "string",
+      "enum": [
+        "3d-tools",
+        "obstacle-scene",
+        "panel-settings",
+        "alerts",
+        "topics",
+        "layouts",
+        "variables",
+        "panel-controls"
+      ]
+    },
+    "embedHeaderHost": {
+      "properties": {
+        "channel": { "const": "xgc2.lichtblick.embed" },
+        "version": { "const": 2 },
+        "sender": { "const": "xgc2" }
+      },
+      "required": ["channel", "version", "sender"]
+    },
+    "embedHeaderViewer": {
+      "properties": {
+        "channel": { "const": "xgc2.lichtblick.embed" },
+        "version": { "const": 2 },
+        "sender": { "const": "lichtblick" }
+      },
+      "required": ["channel", "version", "sender"]
+    },
+    "readyMessage": {
+      "type": "object",
+      "allOf": [{ "$ref": "#/$defs/embedHeaderViewer" }],
+      "properties": {
+        "channel": {}, "version": {}, "sender": {},
+        "type": { "const": "ready" },
+        "capabilities": { "type": "array", "items": { "$ref": "#/$defs/surface" }, "uniqueItems": true },
+        "visibleSurfaces": { "type": "array", "items": { "$ref": "#/$defs/surface" }, "uniqueItems": true }
+      },
+      "required": ["type", "capabilities", "visibleSurfaces"],
+      "additionalProperties": false
+    },
+    "toggleSurfaceMessage": {
+      "type": "object",
+      "allOf": [{ "$ref": "#/$defs/embedHeaderHost" }],
+      "properties": {
+        "channel": {}, "version": {}, "sender": {},
+        "type": { "const": "toggle-surface" },
+        "surface": { "$ref": "#/$defs/surface" }
+      },
+      "required": ["type", "surface"],
+      "additionalProperties": false
+    },
+    "visibilityMessage": {
+      "type": "object",
+      "allOf": [{ "$ref": "#/$defs/embedHeaderHost" }],
+      "properties": {
+        "channel": {}, "version": {}, "sender": {},
+        "type": { "const": "visibility" },
+        "visible": { "type": "boolean" }
+      },
+      "required": ["type", "visible"],
+      "additionalProperties": false
+    },
+    "themeMessage": {
+      "type": "object",
+      "allOf": [{ "$ref": "#/$defs/embedHeaderHost" }],
+      "properties": {
+        "channel": {}, "version": {}, "sender": {},
+        "type": { "const": "theme" },
+        "colorScheme": { "enum": ["dark", "light"] },
+        "backgroundColor": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" }
+      },
+      "required": ["type", "colorScheme", "backgroundColor"],
+      "additionalProperties": false
+    },
+    "navigationStateMessage": {
+      "type": "object",
+      "allOf": [{ "$ref": "#/$defs/embedHeaderViewer" }],
+      "properties": {
+        "channel": {}, "version": {}, "sender": {},
+        "type": { "const": "navigation-state" },
+        "panelId": { "type": "string", "minLength": 1 },
+        "available": { "type": "boolean" },
+        "canGoal": { "type": "boolean" },
+        "goalActive": { "type": "boolean" },
+        "perspective": { "type": "boolean" },
+        "followFrameId": { "type": ["string", "null"] }
+      },
+      "required": ["type", "panelId", "available", "canGoal", "goalActive", "perspective"],
+      "additionalProperties": false
+    },
+    "robotFramesMessage": {
+      "type": "object",
+      "allOf": [{ "$ref": "#/$defs/embedHeaderViewer" }],
+      "properties": {
+        "channel": {}, "version": {}, "sender": {},
+        "type": { "const": "robot-frames" },
+        "panelId": { "type": "string", "minLength": 1 },
+        "frames": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "label": { "type": "string" },
+              "value": { "type": "string" }
+            },
+            "required": ["label", "value"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": ["type", "panelId", "frames"],
+      "additionalProperties": false
+    },
+    "navigationCommandMessage": {
+      "type": "object",
+      "allOf": [{ "$ref": "#/$defs/embedHeaderHost" }],
+      "properties": {
+        "channel": {}, "version": {}, "sender": {},
+        "type": { "const": "navigation" },
+        "panelId": { "type": "string", "minLength": 1 },
+        "action": { "enum": ["goal", "overview", "perspective", "robot-frames", "follow", "follow-pose", "viewpoint"] },
+        "frameId": { "type": "string", "minLength": 1 },
+        "id": { "type": "string", "pattern": "^(world|restore|xgc/robots/[A-Za-z_][A-Za-z0-9_]{0,126}/base_link)$" },
+        "transition": { "enum": ["smooth", "instant"] }
+      },
+      "required": ["type", "panelId", "action"],
+      "additionalProperties": false
+    },
+    "sceneBindingMessage": {
+      "type": "object",
+      "allOf": [{ "$ref": "#/$defs/embedHeaderHost" }],
+      "properties": {
+        "channel": {}, "version": {}, "sender": {},
+        "type": { "const": "scene-binding" },
+        "binding": {
+          "type": "object",
+          "properties": {
+            "namespace": { "type": "string", "maxLength": 160, "pattern": "^/[A-Za-z_][A-Za-z0-9_]*(?:/[A-Za-z_][A-Za-z0-9_]*)*$" },
+            "editable": { "type": "boolean" }
+          },
+          "required": ["namespace", "editable"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["type"],
+      "additionalProperties": false
+    },
+    "sceneCommandMessage": {
+      "type": "object",
+      "allOf": [{ "$ref": "#/$defs/embedHeaderViewer" }],
+      "properties": {
+        "channel": {}, "version": {}, "sender": {},
+        "type": { "const": "scene-command" },
+        "requestId": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$" },
+        "command": {
+          "type": "object",
+          "properties": {
+            "requestId": { "type": "string" },
+            "operation": { "enum": ["get", "add", "update", "delete", "clear", "replace", "undo", "redo", "resync", "save", "reload", "play", "pause", "reset"] }
+          },
+          "required": ["requestId", "operation"]
+        }
+      },
+      "required": ["type", "requestId", "command"],
+      "additionalProperties": false
+    },
+    "sceneCommandResultMessage": {
+      "type": "object",
+      "allOf": [{ "$ref": "#/$defs/embedHeaderHost" }],
+      "properties": {
+        "channel": {}, "version": {}, "sender": {},
+        "type": { "const": "scene-command-result" },
+        "requestId": { "type": "string", "minLength": 1 },
+        "result": {
+          "type": "object",
+          "properties": { "success": { "type": "boolean" } },
+          "required": ["success"]
+        },
+        "error": { "type": "string" }
+      },
+      "required": ["type", "requestId", "result"],
+      "additionalProperties": false
+    },
+    "viewCaptureCommandMessage": {
+      "type": "object",
+      "properties": {
+        "channel": { "const": "xgc-lichtblick-view-capture" },
+        "version": { "const": 1 },
+        "sender": { "const": "host" },
+        "type": { "enum": ["capture", "cancel"] },
+        "requestId": { "type": "string", "pattern": "^[a-f0-9]{32}$" },
+        "view": { "enum": ["3d", "ar"] },
+        "viewPanelId": { "type": "string", "maxLength": 256 },
+        "timeoutMs": { "type": "integer", "minimum": 1, "maximum": 60000 }
+      },
+      "required": ["channel", "version", "sender", "type", "requestId"],
+      "additionalProperties": false
+    },
+    "viewCaptureReplyMessage": {
+      "type": "object",
+      "properties": {
+        "channel": { "const": "xgc-lichtblick-view-capture" },
+        "version": { "const": 1 },
+        "sender": { "const": "viewer" },
+        "type": { "enum": ["captured", "error"] },
+        "requestId": { "type": "string", "pattern": "^[a-f0-9]{32}$" },
+        "renderedTimeNs": { "type": "string" },
+        "viewPanelId": { "type": "string" },
+        "error": { "type": "string", "maxLength": 512 }
+      },
+      "required": ["channel", "version", "sender", "type", "requestId"],
+      "additionalProperties": false
+    }
+  },
+  "oneOf": [
+    { "$ref": "#/$defs/readyMessage" },
+    { "$ref": "#/$defs/toggleSurfaceMessage" },
+    { "$ref": "#/$defs/visibilityMessage" },
+    { "$ref": "#/$defs/themeMessage" },
+    { "$ref": "#/$defs/navigationStateMessage" },
+    { "$ref": "#/$defs/robotFramesMessage" },
+    { "$ref": "#/$defs/navigationCommandMessage" },
+    { "$ref": "#/$defs/sceneBindingMessage" },
+    { "$ref": "#/$defs/sceneCommandMessage" },
+    { "$ref": "#/$defs/sceneCommandResultMessage" },
+    { "$ref": "#/$defs/viewCaptureCommandMessage" },
+    { "$ref": "#/$defs/viewCaptureReplyMessage" }
+  ]
+}

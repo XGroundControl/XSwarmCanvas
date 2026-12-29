@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+
+# Link the binary into global /usr/bin
+ln -sf '/opt/${productFilename}/${executable}' '/usr/bin/${executable}' || exit 1
+
+# SUID chrome-sandbox for Electron 5+
+chmod 4755 '/opt/${productFilename}/chrome-sandbox' || true
+
+# Minimal hosts may have no desktop registration utilities.
+if command -v update-mime-database >/dev/null 2>&1; then
+    update-mime-database /usr/share/mime || echo "Could not refresh the MIME database" >&2
+fi
+if command -v update-desktop-database >/dev/null 2>&1; then
+    update-desktop-database /usr/share/applications || echo "Could not refresh the desktop database" >&2
+fi

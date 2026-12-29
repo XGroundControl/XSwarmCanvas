@@ -1,0 +1,12 @@
+{
+  "license": "LicenseRef-XGC-NonCommercial-1.0",
+  "files": [
+    ".xgc2/scripts/copyright.sh",
+    ".xgc2/scripts/install-source.sh",
+    "desktop/integration-test/verify-archive.cjs",
+    "packages/suite-base/src/components/XSwarmCanvasBrand.tsx",
+    "packages/suite-desktop/src/main/desktopMode.ts",
+    "web/src/standalone.tsx"
+  ],
+  "terms": "LicenseRef-XGC-NonCommercial-1.0.txt"
+}

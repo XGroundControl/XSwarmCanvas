@@ -1,0 +1,20 @@
+{
+  "extends": "@lichtblick/tsconfig/base",
+  "include": [
+    "./**/*",
+    "../common/*",
+    "../../package.json",
+    "../../../suite-base/src/typings/webpack-defines.d.ts"
+  ],
+  "compilerOptions": {
+    "rootDir": "../../../..",
+    "jsx": "react-jsx",
+    "noEmit": true,
+    "types": ["node", "jest"],
+    "lib": ["dom", "es2022", "esnext.disposable"],
+    "paths": {
+      "@xgc/xrpc": ["/usr/lib/xgc/node_modules/@xgc/xrpc/index.d.cts"],
+      "@lichtblick/suite-base/*": ["../../../suite-base/src/*", "../../../suite-base/*"]
+    }
+  }
+}

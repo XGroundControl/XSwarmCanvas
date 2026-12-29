@@ -1,0 +1,124 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://xgc2.dev/contracts/lichtblick/startup-input-v1",
+  "title": "Lichtblick desktop startup input v1",
+  "description": "Desktop only. The one private file (mode 0600, in a directory with mode 0700, at most 16 KiB) a desktop owner is started with: --startup-input <absolute path>.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "operator_time_zone", "storage", "assets"],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "operator_time_zone": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "description": "Authoritative Settings time zone: system or a valid IANA zone; validated by Intl.DateTimeFormat. Metadata instants remain UTC."
+    },
+    "storage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["reference", "scope", "token_file"],
+      "properties": {
+        "reference": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["target_id", "service", "api_version", "instance_id", "profile", "endpoint"],
+          "properties": {
+            "target_id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+            },
+            "service": {
+              "const": "xgc2.storage.v1.Storage"
+            },
+            "api_version": {
+              "const": "1"
+            },
+            "instance_id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+            },
+            "profile": {
+              "const": "http.v1"
+            },
+            "endpoint": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["kind", "address"],
+              "properties": {
+                "kind": {
+                  "const": "unix"
+                },
+                "address": {
+                  "type": "string",
+                  "pattern": "^/",
+                  "maxLength": 107
+                }
+              }
+            }
+          }
+        },
+        "scope": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["namespace", "user", "workspace"],
+          "properties": {
+            "namespace": {
+              "const": "lichtblick"
+            },
+            "user": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+            },
+            "workspace": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+            }
+          }
+        },
+        "view_scope": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["namespace", "user", "workspace"],
+          "description": "Retained optional desktop startup field. The web launcher does not read startup input or use a view scope; its desired view lives in memory.",
+          "properties": {
+            "namespace": {
+              "const": "lichtblick"
+            },
+            "user": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+            },
+            "workspace": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+            }
+          }
+        },
+        "token_file": {
+          "type": "string",
+          "pattern": "^/",
+          "description": "Absolute path of a private file (same rules as this one, at most 1024 bytes) holding the bearer token that authorizes this scope at the storage service: RFC 6750 token characters, no trailing newline."
+        }
+      }
+    },
+    "assets": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["root", "access"],
+      "properties": {
+        "root": {
+          "type": "string",
+          "pattern": "^/",
+          "description": "Existing canonical non-symlink directory granted by deployment; no HOME or cwd expansion."
+        },
+        "access": {
+          "enum": ["read-write", "read-only"],
+          "description": "At most one live read-write owner per root. Other readers do not acquire the writer lease."
+        }
+      }
+    }
+  }
+}

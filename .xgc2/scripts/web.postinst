@@ -1,0 +1,31 @@
+#!/bin/sh
+set -eu
+
+# dpkg keeps existing directory modes. Revision 56 could copy mktemp's
+# private directory mode into the public Web tree. Only repair that upgrade.
+[ "${1:-}" = configure ] || exit 0
+case "${2:-}" in
+    1.27.0-56~focal|1.27.0-56~jammy|1.27.0-56~noble) ;;
+    *) exit 0 ;;
+esac
+
+if dpkg-statoverride --list /usr/lib/xswarmcanvas-web/web >/dev/null; then
+    exit 0
+else
+    status=$?
+    # 1 means no matching override. Never ignore a database error.
+    [ "$status" -eq 1 ] || exit "$status"
+fi
+
+# Descend only through the standard root-owned tree. Pin the target as
+# the working directory so chmod never follows a replacement path.
+cd -P /
+for part in usr lib xswarmcanvas-web; do
+    [ -d "./$part" ] && [ ! -L "./$part" ] || exit 0
+    cd -P "./$part"
+    [ "$(stat -c '%u:%g:%a' .)" = 0:0:755 ] || exit 0
+done
+[ -d ./web ] && [ ! -L ./web ] || exit 0
+cd -P ./web
+[ "$(stat -c '%u:%g:%a' .)" = 0:0:700 ] || exit 0
+chmod 0755 .

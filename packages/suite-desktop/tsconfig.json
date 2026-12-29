@@ -1,0 +1,17 @@
+{
+  "extends": "@lichtblick/tsconfig/base",
+  "include": ["**/*"],
+  "compilerOptions": {
+    "rootDir": "../..",
+    "jsx": "react-jsx",
+    "lib": ["dom", "dom.iterable", "es2022", "webworker"],
+    "types": ["node", "jest"],
+    "noEmit": true,
+    "experimentalDecorators": true,
+    "useUnknownInCatchVariables": false,
+    "paths": {
+      "@xgc/xrpc": ["/usr/lib/xgc/node_modules/@xgc/xrpc/index.d.cts"],
+      "@lichtblick/suite-base/*": ["../suite-base/src/*"]
+    }
+  }
+}
