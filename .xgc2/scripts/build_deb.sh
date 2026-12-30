@@ -191,6 +191,46 @@ dpkg-deb --raw-extract "${upstream_deb}" "${pkg_root}"
 node "${source_dir}/desktop/integration-test/verify-archive.cjs" \
   "$(realpath "${pkg_root}/opt/XSwarmCanvas/resources/app.asar")"
 
+# electron-builder produces one XML element and one desktop MIME token per
+# extension. Merge the two ULog globs under their single registered type.
+python3 - "$pkg_root" "$source_dir/packages/suite-desktop/src/linuxFileAssociations.json" <<'PY'
+import json
+import sys
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+share = Path(sys.argv[1]) / "usr/share"
+xml = share / "mime/packages/xswarmcanvas.xml"
+desktop = share / "applications/xswarmcanvas.desktop"
+associations = json.loads(Path(sys.argv[2]).read_bytes())
+types = [entry["mimeType"] for entry in associations]
+ns = "http://www.freedesktop.org/standards/shared-mime-info"
+ET.register_namespace("", ns)
+tree = ET.parse(xml)
+root = tree.getroot()
+nodes = {}
+if len(root) != len(associations):
+    raise SystemExit("Missing desktop association")
+for row, node in zip(associations, list(root)):
+    mime = row["mimeType"]
+    globs = node.findall("{%s}glob" % ns)
+    if node.get("type") != mime or len(globs) != 1 or globs[0].get("pattern") != "*." + row["ext"]:
+        raise SystemExit("Desktop MIME glob differs from the selected file type")
+    if mime in nodes:
+        nodes[mime].append(globs[0])
+        root.remove(node)
+    else:
+        nodes[mime] = node
+tree.write(xml, encoding="utf-8", xml_declaration=True)
+lines = desktop.read_text().splitlines()
+protocols = ["x-scheme-handler/xswarmcanvas", "x-scheme-handler/lichtblick"]
+registration = "MimeType=" + ";".join(types + protocols) + ";"
+if lines.count(registration) != 1:
+    raise SystemExit("Unexpected desktop handler list")
+lines[lines.index(registration)] = "MimeType=" + ";".join(list(nodes) + protocols) + ";"
+desktop.write_text("\n".join(lines) + "\n")
+PY
+
 # APT owns package updates.
 for updater_file in \
   "${pkg_root}/opt/XSwarmCanvas/resources/package-type" \
@@ -267,15 +307,25 @@ awk \
 mv "${pkg_root}/DEBIAN/control.new" "${pkg_root}/DEBIAN/control"
 chmod 0644 "${pkg_root}/DEBIAN/control"
 
-printf '%s\n' \
-  '' \
-  '# Remove the launcher created by postinst.' \
-  'if [ "$1" = remove ] || [ "$1" = purge ]; then rm -f /usr/bin/xswarmcanvas; fi' >> "${pkg_root}/DEBIAN/postrm"
-cp -a "${work_dir}/postrm.upstream" "${work_dir}/postrm.expected"
-printf '%s\n' \
-  '' \
-  '# Remove the launcher created by postinst.' \
-  'if [ "$1" = remove ] || [ "$1" = purge ]; then rm -f /usr/bin/xswarmcanvas; fi' >> "${work_dir}/postrm.expected"
+# Refresh only this application's handlers. Never set a user's default application.
+{
+  cat "$work_dir/postrm.upstream"
+  cat <<'CLEANUP'
+
+if [ "$1" = remove ] || [ "$1" = purge ]; then
+    if [ "$(readlink /usr/bin/xswarmcanvas)" = /opt/XSwarmCanvas/xswarmcanvas ]; then
+        rm -f /usr/bin/xswarmcanvas
+    fi
+    if command -v update-mime-database >/dev/null 2>&1; then
+        update-mime-database /usr/share/mime || echo "Could not refresh the MIME database" >&2
+    fi
+    if command -v update-desktop-database >/dev/null 2>&1; then
+        update-desktop-database /usr/share/applications || echo "Could not refresh the desktop database" >&2
+    fi
+fi
+CLEANUP
+} > "$work_dir/postrm.expected"
+install -m 0755 "$work_dir/postrm.expected" "$pkg_root/DEBIAN/postrm"
 if ! cmp -s "${pkg_root}/DEBIAN/postrm" "${work_dir}/postrm.expected"; then
   echo "postrm differs from the audited upstream-plus-cleanup form." >&2
   exit 1

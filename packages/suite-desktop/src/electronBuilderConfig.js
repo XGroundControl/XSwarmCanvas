@@ -47,28 +47,10 @@ function makeElectronBuilderConfig(params) {
           arch: ["x64", "arm64"],
         },
       ],
-      fileAssociations: [
-        {
-          ext: "bag",
-          name: "ROS Bag File",
-          mimeType: "application/octet-stream",
-        },
-        {
-          ext: "mcap",
-          name: "MCAP File",
-          mimeType: "application/octet-stream",
-        },
-        {
-          ext: ["ulg", "ulog"],
-          name: "PX4 ULog",
-          mimeType: "application/x-px4-ulog",
-        },
-        {
-          ext: "foxe",
-          name: "XSwarmCanvas Extension",
-          mimeType: "application/zip",
-        },
-      ],
+      // Use one scalar extension per association. The Linux writer inserts
+      // arrays as a single comma-separated glob. Separate file operands from flags.
+      executableArgs: ["--"],
+      fileAssociations: require("./linuxFileAssociations.json"),
     },
     win: {
       target: [

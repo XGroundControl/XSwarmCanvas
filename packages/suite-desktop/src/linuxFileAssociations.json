@@ -1,0 +1,7 @@
+[
+  { "ext": "bag", "name": "ROS Bag File", "mimeType": "application/x-rosbag" },
+  { "ext": "mcap", "name": "MCAP File", "mimeType": "application/x-mcap" },
+  { "ext": "ulg", "name": "PX4 ULog", "mimeType": "application/x-px4-ulog" },
+  { "ext": "ulog", "name": "PX4 ULog", "mimeType": "application/x-px4-ulog" },
+  { "ext": "foxe", "name": "XSwarmCanvas Extension", "mimeType": "application/x-foxglove-extension" }
+]

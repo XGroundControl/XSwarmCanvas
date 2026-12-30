@@ -287,7 +287,49 @@ validate_deb() {
     done
     mkdir -p "${control_dir}/extract"
     dpkg-deb --fsys-tarfile "$deb" | tar -xf - -C "$control_dir/extract" \
-      ./usr/share/doc/xgc-swarmcanvas ./opt/XSwarmCanvas/resources/app.asar
+      ./usr/share/doc/xgc-swarmcanvas ./opt/XSwarmCanvas/resources/app.asar \
+      ./usr/share/mime/packages/xswarmcanvas.xml ./usr/share/applications/xswarmcanvas.desktop
+    python3 - "$control_dir/extract/usr/share" <<'PY'
+import configparser
+import sys
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+share = Path(sys.argv[1])
+expected = {
+    "application/x-rosbag": ["*.bag"],
+    "application/x-mcap": ["*.mcap"],
+    "application/x-px4-ulog": ["*.ulg", "*.ulog"],
+    "application/x-foxglove-extension": ["*.foxe"],
+}
+xml = ET.parse(share / "mime/packages/xswarmcanvas.xml").getroot()
+ns = "{http://www.freedesktop.org/standards/shared-mime-info}"
+actual = {}
+for node in xml:
+    if node.tag != ns + "mime-type" or node.get("type") in actual:
+        raise SystemExit("Invalid or duplicate shared MIME type")
+    if any(child.tag not in (ns + "glob", ns + "icon") for child in node):
+        raise SystemExit("Unexpected MIME matching rule")
+    actual[node.get("type")] = sorted(glob.get("pattern") for glob in node.findall(ns + "glob"))
+if actual != expected:
+    raise SystemExit("Desktop package must register exactly the supported file extensions")
+document = configparser.ConfigParser(interpolation=None)
+document.read(share / "applications/xswarmcanvas.desktop")
+entry = document["Desktop Entry"]
+if entry["Exec"] != "/opt/XSwarmCanvas/xswarmcanvas -- %U":
+    raise SystemExit("Desktop operands must be separate from application flags")
+protocols = ["x-scheme-handler/xswarmcanvas", "x-scheme-handler/lichtblick"]
+if entry["MimeType"] != ";".join(list(expected) + protocols) + ";":
+    raise SystemExit("Unexpected desktop MIME or protocol registration")
+PY
+    for script in "$control_dir/postinst" "$control_dir/postrm"; do
+      grep -Fq "update-mime-database /usr/share/mime" "$script"
+      grep -Fq "update-desktop-database /usr/share/applications" "$script"
+      if grep -Eq 'xdg-(mime default|settings set)' "$script"; then
+        echo "Installation must not change user defaults." >&2
+        exit 1
+      fi
+    done
     local docs="$control_dir/extract/usr/share/doc/xgc-swarmcanvas"
     verify_source "$docs"
     cmp -s LICENSE "$docs/LICENSE.upstream"

@@ -209,9 +209,13 @@ export async function main(options: {
     handleSecondInstance(argv);
   });
 
-  for (const protocol of desktopProtocols) {
-    if (!app.isDefaultProtocolClient(protocol) && !app.setAsDefaultProtocolClient(protocol)) {
-      log.warn(`Could not set app as handler for ${protocol}://`);
+  // Linux advertises protocol support through the desktop entry. A launch
+  // must not replace a user's preferred handler, including for legacy links.
+  if (process.platform !== "linux") {
+    for (const protocol of desktopProtocols) {
+      if (!app.isDefaultProtocolClient(protocol) && !app.setAsDefaultProtocolClient(protocol)) {
+        log.warn(`Could not set app as handler for ${protocol}://`);
+      }
     }
   }
 
