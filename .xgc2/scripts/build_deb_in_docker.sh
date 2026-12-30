@@ -159,7 +159,9 @@ docker run "${docker_run_args[@]}" \
     fi
 
     /workspace/source/.xgc2/scripts/configure_product_apt.sh
-    apt-get install -y --no-install-recommends node-xgc-xrpc
+    sdk_version=/workspace/source/.xgc2/scripts/sdk-version.sh
+    xrpc_version="$("$sdk_version" node-xgc-xrpc "$PACKAGE_DISTRIBUTION")"
+    apt-get install -y --no-install-recommends "node-xgc-xrpc=$xrpc_version"
 
     build_as_owner() {
     set -euo pipefail
@@ -227,6 +229,8 @@ docker run "${docker_run_args[@]}" \
   "${docker_image}" bash -c '
     set -euo pipefail
     /workspace/source/.xgc2/scripts/configure_product_apt.sh
+    sdk_version=/workspace/source/.xgc2/scripts/sdk-version.sh
+    xrpc_version="$("$sdk_version" node-xgc-xrpc "$PACKAGE_DISTRIBUTION")"
     product_version="$(sed -n "s/^version:[[:space:]]*//p" /workspace/source/.xgc2/product.yml | head -n 1)"
     desktop_deb="/workspace/out/xgc-swarmcanvas_${product_version}~${PACKAGE_DISTRIBUTION}_${TARGET_ARCH}.deb"
     web_deb="/workspace/out/xgc-swarmcanvas-web_${product_version}~${PACKAGE_DISTRIBUTION}_${TARGET_ARCH}.deb"
@@ -246,10 +250,13 @@ docker run "${docker_run_args[@]}" \
       "path-include=/usr/share/doc/xgc-swarmcanvas-web/" \
       "path-include=/usr/share/doc/xgc-swarmcanvas-web/*" \
       > /etc/dpkg/dpkg.cfg.d/zz-xswarmcanvas-smoke-docs
-    apt-get install -y --no-install-recommends "${desktop_deb}" "${web_deb}"
+    apt-get install -y --no-install-recommends "${desktop_deb}" "${web_deb}" "node-xgc-xrpc=$xrpc_version"
     # The installed fixture starts the real provider for an end-to-end grant.
     # It is not part of either application package.
-    apt-get install -y --no-install-recommends xgc-storage
+    storage_version="$("$sdk_version" xgc-storage "$PACKAGE_DISTRIBUTION")"
+    apt-get install -y --no-install-recommends "xgc-storage=$storage_version"
+    [[ "$(dpkg-query -W -f="\${Version}" xgc-storage)" == "$storage_version" ]]
+    [[ "$(dpkg-query -W -f="\${Version}" node-xgc-xrpc)" == "$xrpc_version" ]]
     tests=/workspace/source/xgc2/tests
     NODE_PATH=/usr/lib/xgc/node_modules node --test \
       "${tests}/test_lichtblick_web.js" "${tests}/test_view_state.cjs" \

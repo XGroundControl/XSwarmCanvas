@@ -28,7 +28,7 @@ status="$(dpkg-query -W -f='${db:Status-Abbrev}' "${package_name}")"
 [[ -f /usr/share/doc/xgc-swarmcanvas/upstream.lock ]]
 [[ -f /usr/share/doc/xgc-swarmcanvas/LICENSE.upstream ]]
 [[ -f /usr/share/doc/xgc-swarmcanvas/copyright ]]
-[[ -x /usr/bin/xgc2-storage ]] || { echo "Installed /usr/bin/xgc2-storage is required." >&2; exit 1; }
+[[ -x /usr/bin/xgc-storage ]] || { echo "Installed /usr/bin/xgc-storage is required." >&2; exit 1; }
 [[ -f /usr/lib/xgc/node_modules/@xgc/xrpc/package.json ]] || { echo "Installed Node xRPC SDK is required." >&2; exit 1; }
 for prerequisite in xvfb-run dbus-run-session setsid; do
   command -v "${prerequisite}" >/dev/null || { echo "Installed smoke requires ${prerequisite}." >&2; exit 1; }

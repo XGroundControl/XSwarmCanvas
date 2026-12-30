@@ -1,7 +1,7 @@
 schema: xgc2.product.v1
 id: xswarmcanvas
 name: XSwarmCanvas Web and Desktop
-version: 1.27.0-64
+version: 1.27.0-65
 kind: mixed
 summary: Robotics visualization and scientific log analysis for XGroundControl and standalone use.
 groups:
@@ -71,6 +71,6 @@ release:
     xgc-storage: verify
     xgc-xrpc: rebuild
   apt_versions:
-    focal: 1.27.0-64~focal
-    jammy: 1.27.0-64~jammy
-    noble: 1.27.0-64~noble
+    focal: 1.27.0-65~focal
+    jammy: 1.27.0-65~jammy
+    noble: 1.27.0-65~noble

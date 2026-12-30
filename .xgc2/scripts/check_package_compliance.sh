@@ -22,6 +22,7 @@ required_files=(
   xgc2/README.md xgc2/upstream.lock .xgc2/product.yml
   LICENSE NOTICE LICENSING.md package.json desktop/integration-test/verify-archive.cjs
   .xgc2/scripts/copyright.sh .xgc2/scripts/install-source.sh .xgc2/scripts/product-apt.sh
+  .xgc2/scripts/sdk-version.sh
   .xgc2/scripts/build_deb.sh .xgc2/scripts/build_deb_in_docker.sh
   .xgc2/scripts/build_web_deb.sh .xgc2/scripts/check_package_compliance.sh
   .xgc2/scripts/web.postinst

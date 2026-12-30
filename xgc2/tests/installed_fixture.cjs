@@ -11,7 +11,7 @@ const path = require("node:path");
 const { setTimeout: delay } = require("node:timers/promises");
 
 const INSTALLED_SDK = "/usr/lib/xgc/node_modules/@xgc/xrpc";
-const INSTALLED_STORAGE = "/usr/bin/xgc2-storage";
+const INSTALLED_STORAGE = "/usr/bin/xgc-storage";
 const layoutKey = JSON.stringify(["local", "installed-camera"]);
 const documentKeys = [`layouts:${layoutKey}`, "profile:user", "configuration:language"];
 function write(file, value) {

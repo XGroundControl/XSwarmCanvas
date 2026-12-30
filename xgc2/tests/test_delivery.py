@@ -50,8 +50,20 @@ class DeliveryTests(unittest.TestCase):
         self.assertIn("xgc-storage: verify", manifest)
         self.assertNotIn("xgc-storage", manifest.split("usage:")[0])
         smoke = (ROOT / ".xgc2/scripts/build_deb_in_docker.sh").read_text()
-        self.assertLess(smoke.index("apt-get install -y --no-install-recommends xgc-storage"),
+        self.assertEqual(smoke.count('"$sdk_version" node-xgc-xrpc "$PACKAGE_DISTRIBUTION"'), 2)
+        self.assertEqual(smoke.count('"node-xgc-xrpc=$xrpc_version"'), 2)
+        self.assertIn('"$sdk_version" xgc-storage "$PACKAGE_DISTRIBUTION"', smoke)
+        self.assertLess(smoke.index('apt-get install -y --no-install-recommends "xgc-storage=$storage_version"'),
                         smoke.index("/workspace/source/.xgc2/scripts/smoke_test_installed.sh"))
+
+    def test_installed_grant_uses_the_storage_provider_binary(self):
+        smoke = (ROOT / ".xgc2/scripts/smoke_test_installed.sh").read_text()
+        fixture = (ROOT / "xgc2/tests/installed_fixture.cjs").read_text()
+        binary = "/usr/bin/xgc-storage"
+        self.assertIn(f"[[ -x {binary} ]]", smoke)
+        self.assertIn(f'const INSTALLED_STORAGE = "{binary}";', fixture)
+        self.assertNotRegex(smoke + fixture, r"/usr/bin/xgc2-storage\b")
+        self.assertIn('const INSTALLED_SDK = "/usr/lib/xgc/node_modules/@xgc/xrpc";', fixture)
 
     def test_web_uses_a_websocket_endpoint_without_installing_ros(self):
         script = (ROOT / ".xgc2/scripts/build_web_deb.sh").read_text()
